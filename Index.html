@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Aiko 3D AI</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body,html{height:100%;width:100%;overflow:hidden;background:radial-gradient(circle at 50% 25%,#2d1b4e,#0e0c18 70%);font-family:system-ui,sans-serif;color:#fff}
+  #stage{position:fixed;inset:0;width:100%;height:100%;z-index:1}
+  .top{position:fixed;top:10px;left:10px;right:10px;z-index:5;display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+  .meta-col{display:flex;flex-direction:column;gap:4px}
+  .badge{background:rgba(15,12,28,.72);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.15);padding:5px 10px;border-radius:99px;font-size:11px;font-weight:700;width:fit-content}
+  .sub-badge{background:rgba(15,12,28,.62);border:1px solid rgba(255,255,255,.12);padding:3px 9px;border-radius:99px;font-size:10px;color:#ffd6e7;width:fit-content}
+  .btns{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+  .b{background:rgba(15,12,28,.78);border:1px solid rgba(255,255,255,.18);color:#fff;padding:6px 9px;border-radius:10px;font-size:11px;cursor:pointer}
+  .b:active,.b.active{background:#ff4d94;border-color:#ff4d94}
+  .chat-wrap{position:fixed;bottom:0;left:0;right:0;z-index:5;padding:10px;background:linear-gradient(transparent,rgba(10,8,20,.93) 42%)}
+  #callBar{display:none;margin-bottom:8px;background:linear-gradient(90deg,#16a34a,#15803d);border-radius:12px;padding:7px 12px;font-size:12px;font-weight:700;align-items:center;justify-content:space-between}
+  #callBar.on{display:flex}
+  #bubble{background:rgba(20,16,38,.84);backdrop-filter:blur(10px);border:1px solid rgba(255,105,180,.35);border-radius:16px;padding:10px 13px;font-size:13px;line-height:1.35;margin-bottom:8px;max-height:86px;overflow-y:auto}
+  .moods{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
+  .moods::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:#fff;border-radius:99px;padding:5px 10px;font-size:11px;cursor:pointer}
+  .bar{display:flex;gap:7px}
+  #inp{flex:1;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:99px;padding:10px 14px;color:#fff;font-size:13px;outline:none}
+  #send{background:linear-gradient(135deg,#ff4d94,#9d4edd);border:none;color:#fff;border-radius:99px;padding:0 17px;font-weight:700;font-size:13px;cursor:pointer}
+  #modal{display:none;position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.75);align-items:center;justify-content:center;padding:16px}
+  #modal.on{display:flex}
+  .box{background:#18142b;border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:16px;width:100%;max-width:340px}
+  .box input{width:100%;padding:9px;margin:6px 0 12px;border-radius:8px;border:1px solid #444;background:#0e0c18;color:#fff;font-size:12px}
+  .lbl{font-size:11px;color:#ccc;font-weight:600}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.167.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.167.0/examples/jsm/",
+    "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.1.2/lib/three-vrm.module.min.js"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<input type="file" id="fileVrm" accept=".vrm,.glb" hidden>
+
+<div class="top">
+  <div class="meta-col">
+    <div class="badge" id="status">📂 Upload VRM</div>
+    <div class="sub-badge" id="envBadge">--:-- • Checking weather...</div>
+  </div>
+  <div class="btns">
+    <button class="b" id="btnUpload">📂 Upload</button>
+    <button class="b" id="btnZoom">🔍 Zoom</button>
+    <button class="b" id="btnCall">📞 Call</button>
+    <button class="b active" id="btnVoice">🔊</button>
+    <button class="b" id="btnSet">⚙️</button>
+  </div>
+</div>
+
+<div class="chat-wrap">
+  <div id="callBar">
+    <span>📞 Call Connected <small id="callTime">00:00</small></span>
+    <div style="display:flex;gap:6px">
+      <button class="b" id="btnMic">🎤 Bolo</button>
+      <button class="b" style="background:#dc2626" id="btnHang">❌ Cut</button>
+    </div>
+  </div>
+  <div id="bubble">Oye! Upar <b>📂 Upload</b> daba ke apna VRoid .vrm model select karo ✨</div>
+  <div class="moods">
+    <div class="chip" onclick="setExpr('happy')">😊 Happy</div>
+    <div class="chip" onclick="setExpr('angry')">😠 Angry</div>
+    <div class="chip" onclick="setExpr('sad')">🥺 Sad</div>
+    <div class="chip" onclick="setExpr('surprised')">😲 Shock</div>
+    <div class="chip" onclick="setExpr('relaxed')">😌 Chill</div>
+  </div>
+  <div class="bar">
+    <input id="inp" placeholder="Kuch bhi bolo..." autocomplete="off">
+    <button id="send">Send</button>
+  </div>
+</div>
+
+<div id="modal">
+  <div class="box">
+    <div style="font-weight:700;font-size:15px;margin-bottom:10px">⚙️ Settings</div>
+    <div class="lbl">Tumhara Nickname</div>
+    <input id="nickInp" placeholder="Jaise: Prince ya Bhai">
+    <div class="lbl">Free Gemini API Key (aistudio.google.com)</div>
+    <input id="keyInp" placeholder="AIzaSy...">
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="b" onclick="document.getElementById('modal').classList.remove('on')">Band</button>
+      <button class="b" style="background:#ff4d94" id="saveSet">Save</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+
+const canvas = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 20);
+camera.position.set(0, 1.35, 2.3);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.15, 0);
+controls.enableDamping = true;
+controls.update();
+
+scene.add(new THREE.DirectionalLight(0xffffff, 1.5)).position.set(1, 2, 2);
+scene.add(new THREE.AmbientLight(0xffe6f2, 0.95));
+
+let vrm = null, zoomFull = false, talking = false, voiceOn = true;
+let weatherText = 'Mausam normal hai', tempC = null;
+let callActive = false, callSec = 0, callTimer = null;
+const clock = new THREE.Clock();
+
+const getNick = () => localStorage.getItem('aiko_nick') || 'Bhai';
+const getKey = () => localStorage.getItem('g_key') || '';
+
+const loader = new GLTFLoader();
+loader.register(p => new VRMLoaderPlugin(p));
+
+function loadVrmUrl(url, label = '🟢 Live • Ready') {
+  document.getElementById('status').textContent = 'Loading...';
+  loader.load(url, gltf => {
+    if (vrm) scene.remove(vrm.scene);
+    vrm = gltf.userData.vrm || null;
+    if (vrm) {
+      VRMUtils.rotateVRM0(vrm);
+      scene.add(vrm.scene);
+    } else {
+      scene.add(gltf.scene);
+    }
+    document.getElementById('status').textContent = label;
+    setExpr('happy');
+    greetByEnv();
+  }, undefined, () => {
+    document.getElementById('status').textContent = '⚠️ Load failed';
+  });
+}
+
+document.getElementById('btnUpload').onclick = () => document.getElementById('fileVrm').click();
+document.getElementById('fileVrm').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  loadVrmUrl(URL.createObjectURL(f), `🟢 ${f.name.slice(0,12)}`);
+};
+
+window.setExpr = (name) => {
+  if (!vrm?.expressionManager) return;
+  ['happy','angry','sad','surprised','relaxed'].forEach(e => vrm.expressionManager.setValue(e, 0));
+  vrm.expressionManager.setValue(name, 1);
+};
+
+canvas.addEventListener('pointerdown', e => {
+  if (!vrm || e.target !== canvas) return;
+  const lines = [
+    [`Oye ${getNick()}, aise kyun chhed raha hai?`, 'surprised'],
+    [`Hmph, zyada masti mat kar ${getNick()}!`, 'angry'],
+    [`Acha laga ${getNick()}, aur bata!`, 'happy'],
+    [`Hehe, tickle mat kar yaar!`, 'relaxed']
+  ];
+  const [t, ex] = lines[Math.floor(Math.random() * lines.length)];
+  say(t, ex);
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta(), t = clock.elapsedTime;
+  if (vrm) {
+    vrm.update(dt);
+    const head = vrm.humanoid?.getNormalizedBoneNode('head');
+    if (head) {
+      head.rotation.y = Math.sin(t * 0.7) * 0.08;
+      head.rotation.x = Math.sin(t * 1.1) * 0.03;
+    }
+    if (vrm.expressionManager) {
+      vrm.expressionManager.setValue('blink', Math.sin(t * 0.85) > 0.97 ? 1 : 0);
+      vrm.expressionManager.setValue('aa', talking ? (Math.sin(t * 18) + 1) * 0.45 : 0);
+    }
+  }
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+document.getElementById('btnZoom').onclick = () => {
+  zoomFull = !zoomFull;
+  camera.position.set(0, zoomFull ? 1.0 : 1.38, zoomFull ? 3.5 : 1.45);
+  controls.target.set(0, zoomFull ? 0.85 : 1.32, 0);
+  controls.update();
+};
+
+document.getElementById('btnVoice').onclick = e => {
+  voiceOn = !voiceOn;
+  e.target.textContent = voiceOn ? '🔊' : '🔇';
+  e.target.classList.toggle('active', voiceOn);
+  if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel();
+};
+
+document.getElementById('btnSet').onclick = () => {
+  document.getElementById('nickInp').value = getNick();
+  document.getElementById('keyInp').value = getKey();
+  document.getElementById('modal').classList.add('on');
+};
+document.getElementById('saveSet').onclick = () => {
+  localStorage.setItem('aiko_nick', document.getElementById('nickInp').value.trim() || 'Bhai');
+  localStorage.setItem('g_key', document.getElementById('keyInp').value.trim());
+  document.getElementById('modal').classList.remove('on');
+  say(`Settings save ho gayi ${getNick()}!`, 'happy');
+};
+
+function updateClock() {
+  const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const w = tempC !== null ? `${tempC}°C • ${weatherText}` : weatherText;
+  document.getElementById('envBadge').textContent = `${t} • ${w}`;
+}
+setInterval(updateClock, 15000);
+updateClock();
+
+async function fetchWeather() {
+  try {
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=22.7196&longitude=75.8577&current=temperature_2m');
+    const d = await r.json();
+    tempC = Math.round(d.current.temperature_2m);
+    weatherText = tempC <= 18 ? 'Thand' : tempC >= 32 ? 'Garmi' : 'Pleasant';
+  } catch {
+    weatherText = 'Offline';
+  }
+  updateClock();
+}
+fetchWeather();
+
+function greetByEnv() {
+  const h = new Date().getHours();
+  const n = getNick();
+  const timeG = h < 12 ? `Good morning ${n}` : h < 17 ? `Hey ${n}, dopahar kaisi chal rahi hai` : h < 21 ? `Good evening ${n}` : `Oye ${n}, raat ho gayi`;
+  const wG = tempC === null ? '' : tempC <= 18 ? ` Badi thand hai (${tempC}°C), jacket pehenna!` : tempC >= 32 ? ` Bahut garmi hai (${tempC}°C), paani piyo!` : ` Mausam mast hai (${tempC}°C)!`;
+  say(timeG + '!' + wG, 'happy');
+}
+
+function say(txt, expr = 'happy') {
+  document.getElementById('bubble').textContent = txt;
+  setExpr(expr);
+  talking = true;
+  if (voiceOn && 'speechSynthesis' in window) {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt.replace(/[^\p{L}\p{N}\s.,?!°]/gu, ''));
+    u.lang = 'hi-IN'; u.pitch = 1.15; u.rate = 1.05;
+    u.onend = () => talking = false;
+    speechSynthesis.speak(u);
+  }
+  setTimeout(() => talking = false, Math.min(4800, Math.max(1200, txt.length * 60)));
+}
+
+function autoMood(txt) {
+  const l = txt.toLowerCase();
+  if (/gussa|angry|naraz|bakwas|pagal/.test(l)) return 'angry';
+  if (/sorry|sad|dukh|rona|miss|akela/.test(l)) return 'sad';
+  if (/kya|shock|wow|seriously|omg|waah/.test(l)) return 'surprised';
+  if (/chill|neend|aaram|mast|relax|thand|garmi/.test(l)) return 'relaxed';
+  return 'happy';
+}
+
+async function askAI(msg) {
+  const n = getNick();
+  const k = getKey();
+  if (!k) {
+    const off = [
+      `Hmm sahi bola ${n}! Settings mein free API key daal do toh smart baatein hongi 😉`,
+      `Oye ${n}, "${msg}" sunke mazaa aaya! Aur kya scene hai?`,
+      `Aaj ${tempC !== null ? tempC + '°C (' + weatherText + ')' : 'badiya mausam'} chal raha hai na ${n}?`,
+      `Haha tu bhi na ${n}, full drama karta hai!`
+    ];
+    say(off[Math.floor(Math.random() * off.length)], autoMood(msg));
+    return;
+  }
+  document.getElementById('bubble').textContent = 'Soch rahi hoon...';
+  try {
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const prompt = `You are Aiko, a cute, playful Indian anime girl best friend speaking short Hinglish replies (1-2 lines). Call the user "${n}". Current time is ${timeStr}, temperature is ${tempC ?? 'unknown'}°C (${weatherText}). User said: "${msg}". Reply naturally.`;
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${k}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    });
+    const d = await res.json();
+    const txt = d?.candidates?.[0]?.content?.parts?.[0]?.text || `Net thoda slow hai ${n}, phir se bol!`;
+    say(txt.trim(), autoMood(txt));
+  } catch {
+    say(`API ya net check kar ${n}!`, 'sad');
+  }
+}
+
+function send() {
+  const i = document.getElementById('inp');
+  const v = i.value.trim();
+  if (!v) return;
+  i.value = '';
+  askAI(v);
+}
+document.getElementById('send').onclick = send;
+document.getElementById('inp').onkeydown = e => { if (e.key === 'Enter') send(); };
+
+document.getElementById('btnCall').onclick = () => {
+  callActive = true; callSec = 0;
+  document.getElementById('callBar').classList.add('on');
+  clearInterval(callTimer);
+  callTimer = setInterval(() => {
+    callSec++;
+    const m = String(Math.floor(callSec / 60)).padStart(2, '0');
+    const s = String(callSec % 60).padStart(2, '0');
+    document.getElementById('callTime').textContent = `${m}:${s}`;
+  }, 1000);
+  say(`Hello ${getNick()}! Call connect ho gayi, bol kaisa hai?`, 'happy');
+};
+document.getElementById('btnHang').onclick = () => {
+  callActive = false;
+  clearInterval(callTimer);
+  document.getElementById('callBar').classList.remove('on');
+  say(`Okay ${getNick()}, call cut kar rahi hoon—message kar dena!`, 'relaxed');
+};
+document.getElementById('btnMic').onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { say('Is browser mein mic support nahi hai, type kar de!', 'sad'); return; }
+  const rec = new SR();
+  rec.lang = 'hi-IN';
+  document.getElementById('bubble').textContent = '🎤 Sun rahi hoon...';
+  rec.onresult = e => askAI(e.results[0][0].transcript);
+  rec.onerror = () => say('Awaaz sahi se nahi aayi, phir se try kar!', 'sad');
+  rec.start();
+};
+</script>
+</body>
+</html>
